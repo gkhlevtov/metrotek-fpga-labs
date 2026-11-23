@@ -41,6 +41,7 @@ dc_fifo/tb/*.vstf
 dc_fifo/tb/logs
 dc_fifo/vivado_prj/*.cache/
 dc_fifo/vivado_prj/ip/*
+dc_fifo/vivado_prj/dc_fifo.ip_user_files/*
 dc_fifo/vivado_prj/*.hw/
 dc_fifo/vivado_prj/*.runs/
 dc_fifo/vivado_prj/*.srcs/
@@ -49,6 +50,9 @@ dc_fifo/vivado_prj/*.log
 dc_fifo/vivado_prj/*.str
 dc_fifo/vivado_prj/*.Xil
 dc_fifo/vivado_prj/*.xpr
+dc_fifo/vivado_prj/*.pb
+dc_fifo/vivado_prj/*.rpt
+dc_fifo/vivado_prj/*.rpx
 dc_fifo/*.jou
 dc_fifo/*.log
 dc_fifo/*.str

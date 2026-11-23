@@ -271,10 +271,10 @@ module dc_fifo #(
         rdusedw <= (AWIDTH+1)'(0);
       else
         begin
-         if( SHOWAHEAD )
-           rdusedw <= wr_ptr_bin_rd_d2 - fifo_rd_ptr_bin;
-         else
-           rdusedw <= wr_ptr_bin_rd_d1 - fifo_rd_ptr_bin;
+          if( SHOWAHEAD )
+            rdusedw <= wr_ptr_bin_rd_d2 - fifo_rd_ptr_bin;
+          else
+            rdusedw <= wr_ptr_bin_rd_d1 - fifo_rd_ptr_bin;
         end
     end
 
