@@ -62,11 +62,6 @@ set_bus_skew $REFCLK_PERIOD \
 
 set_property async_reg true [get_cells -hierarchical -filter { NAME =~ *wrapper*/*_rst_s_reg* || NAME =~ *wrapper*/*_status_s_reg* || NAME =~ *wrapper*/*fault_s_reg* || NAME =~ *wrapper*/*_link_s_reg* }]
 
-# wrapper flags
-set_max_delay $REFCLK_PERIOD -datapath_only \
-  -from [get_cells -hierarchical -filter {NAME =~ *wrapper*/bad_mem_reg*}] \
-  -to   [get_clocks -of_objects [get_pins ip/tx_clk_out_1]]
-
 # reset
 set_max_delay $REFCLK_PERIOD -datapath_only \
   -from [get_clocks -of_objects [get_pins ip/tx_clk_out_1]] \

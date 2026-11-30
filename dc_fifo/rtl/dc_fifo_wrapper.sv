@@ -130,9 +130,8 @@ module dc_fifo_wrapper #(
 
   logic                  rx_link_ok;
   logic                  tx_link_ok;
-  
+
   logic                  cur_discard_reg;
-  // logic                  cur_flush_reg;
 
   // Synchronizers
   logic [1:0]            tx_rst_s;
@@ -146,77 +145,10 @@ module dc_fifo_wrapper #(
   logic [1:0]            rx_link_s;
   logic [1:0]            tx_link_s;
 
-  // Error statistics
-  /*
-  logic [31:0]           dropped_frames_o;
-  logic [31:0]           truncated_frames_o;
-  logic [31:0]           ignored_frames_o;
-  logic [31:0]           aborted_frames_o;
-  logic                  lost_beat_o;
-  logic [31:0]           discarded_bad_o;
-  logic [31:0]           flushed_frames_o;
-  logic                  underrun_o;
-  logic                  tx_underflow_o;
-  */
-
   enum logic [1:0] { IDLE_S,
                      ACC_S,
                      DROP_S } state, next_state;
 
-  // DEBUG
-  /*
-  logic [26:0] sec_cnt   = '0;
-  logic        sec_pulse = 1'b0;
-
-  logic [31:0] rx_cnt = '0;
-  logic [31:0] tx_cnt = '0;
-
-  (* MARK_DEBUG = "TRUE" *) logic [31:0]        rx_freq = '0;
-  (* MARK_DEBUG = "TRUE" *) logic [31:0]        tx_freq = '0;
-  (* MARK_DEBUG = "TRUE" *) logic signed [31:0] diff    = '0;
-  
-  always_ff @( posedge dclk_i )
-    begin
-      if( sec_cnt == 27'd124_999_999 )
-        begin
-          sec_cnt   <= '0;
-          sec_pulse <= 1'b1;
-        end
-      else
-        begin
-          sec_cnt   <= sec_cnt + 1'd1;
-          sec_pulse <= 1'b0;
-        end
-    end
-
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( sec_pulse )
-        begin
-          rx_freq <= rx_cnt;
-          rx_cnt  <= '0;
-        end
-      else
-        rx_cnt <= rx_cnt + 1'd1;
-    end
-
-  always_ff @( posedge tx_clk_out_1_i )
-    begin
-      if( sec_pulse )
-        begin
-          tx_freq <= tx_cnt;
-          tx_cnt  <= '0;
-        end
-      else
-        tx_cnt <= tx_cnt + 1'd1;
-    end
-
-  always_ff @( posedge dclk_i )
-    begin
-      diff <= signed'( rx_freq ) - signed'( tx_freq );
-    end
-  */
-  
   dc_fifo #(
       .DWIDTH          ( DWIDTH          ),
       .AWIDTH          ( AWIDTH          ),
@@ -334,6 +266,7 @@ module dc_fifo_wrapper #(
                              last: last_word,
                              keep: rx_word_reg.keep,
                              data: rx_word_reg.data };
+
   assign fifo_wdata     = ( abort ) ? ( ABORT_WORD ) : ( wr_word );
   assign fifo_wrreq     = accept_beat || abort;
 
@@ -588,7 +521,7 @@ module dc_fifo_wrapper #(
         if( consume )
           frame_active <= !w_last;
     end
-  
+
   always_ff @( posedge tx_clk_out_1_i )
     begin
       if( rd_rst )
@@ -597,98 +530,4 @@ module dc_fifo_wrapper #(
         if( consume && ( !frame_active ) )
           cur_discard_reg <= discard_now;
     end
-  
-  /*
-  always_ff @( posedge tx_clk_out_1_i )
-    begin
-      if( rd_rst )
-        cur_flush_reg   <= 1'b0;
-      else
-        if( consume && ( !frame_active ) )
-          cur_flush_reg   <= discard_flush;
-    end
-  */
-  
-  // Error statistics
-  /*
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        dropped_frames_o <= '0;
-      else
-        if( drop_new_frame )
-          dropped_frames_o <= dropped_frames_o + 1'b1;
-    end
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        truncated_frames_o <= '0;
-      else
-        if( truncated )
-          truncated_frames_o <= truncated_frames_o + 1'b1;
-    end
-
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        ignored_frames_o <= '0;
-      else
-        if( ignore && valid_reg && rx_word_reg.last && ( state != ACC_S ) )
-          ignored_frames_o <= ignored_frames_o + 1'b1;
-    end
-
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        aborted_frames_o <= '0;
-      else
-        if( abort )
-          aborted_frames_o <= aborted_frames_o + 1'b1;
-    end
-
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        lost_beat_o <= 1'b0;
-      else
-        if( fifo_wrreq && fifo_full )
-          lost_beat_o <= 1'b1;
-    end
-
-  always_ff @( posedge tx_clk_out_1_i )
-    begin
-      if( rd_rst )
-        begin
-          flushed_frames_o <= '0;
-          discarded_bad_o  <= '0;
-        end
-      else
-        if( consume && w_last && discard_now )
-          begin
-            if( ( frame_active ) ? ( cur_flush_reg ) : ( discard_flush ) )
-              flushed_frames_o <= flushed_frames_o + 1'b1;
-            else
-              discarded_bad_o  <= discarded_bad_o + 1'b1;
-          end
-    end
-
-  always_ff @( posedge tx_clk_out_1_i )
-    begin
-      if( rd_rst )
-        underrun_o <= 1'b0;
-      else
-        if( frame_active && ( !cur_discard_reg ) && fifo_empty )
-          underrun_o <= 1'b1;
-    end
-  
-  always_ff @( posedge tx_clk_out_1_i )
-    begin
-      if( rd_rst )
-        tx_underflow_o <= 1'b0;
-      else
-        if( tx_unfout_1_i )
-          tx_underflow_o <= 1'b1;
-    end
-  */
 endmodule
-

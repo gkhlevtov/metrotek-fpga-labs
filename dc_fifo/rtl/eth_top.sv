@@ -33,7 +33,7 @@ module eth_top #(
   logic                dclk_ibuf;
   logic                sys_reset   = 1'b1;
   logic [RST_BITS-1:0] reset_train = '1;
-
+  logic [3:0]          ipg_value_1 = 4'd8;
   IBUFDS #(
       .DIFF_TERM    ( "FALSE"      ),
       .IBUF_LOW_PWR ( "FALSE"      ),
@@ -79,14 +79,12 @@ module eth_top #(
   logic        stat_rx_local_fault_0;
   logic        stat_rx_status_1;
   logic        stat_rx_remote_fault_1;
-  
+
   logic        rx_link_ok;
   logic        tx_link_ok;
 
   assign led_link_o = { tx_link_ok, rx_link_ok };
-  
-  logic [3:0]  ipg_value_1 = 4'd8;
-  
+
   dc_fifo_wrapper #(
       .AWIDTH                   ( FIFO_AWIDTH            ),
       .FLAG_AWIDTH              ( FIFO_FLAG_AW           ),
