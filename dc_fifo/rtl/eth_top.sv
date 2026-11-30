@@ -1,8 +1,8 @@
 module eth_top #(
     parameter int RST_BITS        = 32,
-    parameter int FIFO_AWIDTH     = 12,
-    parameter int FIFO_FLAG_AW    = 8,
-    parameter int MAX_PACKET_LEN  = 1526,
+    parameter int FIFO_AWIDTH     = 14,
+    parameter int FIFO_FLAG_AW    = 12,
+    parameter int MAX_PACKET_LEN  = 1530,
     parameter int MIN_PACKET_LEN  = 64,
     parameter int FIFO_REG_OUT    = 1,
     parameter int DROP_BAD_FRAMES = 1,
@@ -79,12 +79,14 @@ module eth_top #(
   logic        stat_rx_local_fault_0;
   logic        stat_rx_status_1;
   logic        stat_rx_remote_fault_1;
-
+  
   logic        rx_link_ok;
   logic        tx_link_ok;
 
   assign led_link_o = { tx_link_ok, rx_link_ok };
-
+  
+  logic [3:0]  ipg_value_1 = 4'd8;
+  
   dc_fifo_wrapper #(
       .AWIDTH                   ( FIFO_AWIDTH            ),
       .FLAG_AWIDTH              ( FIFO_FLAG_AW           ),
@@ -221,7 +223,7 @@ module eth_top #(
       .ctl_tx_test_pattern_seed_b_1    ( 58'd0                   ),
       .ctl_tx_enable_1                 ( 1'b1                    ),
       .ctl_tx_fcs_ins_enable_1         ( 1'b0                    ),
-      .ctl_tx_ipg_value_1              ( 4'd12                   ),
+      .ctl_tx_ipg_value_1              ( ipg_value_1             ),
       .ctl_tx_send_lfi_1               ( 1'b0                    ),
       .ctl_tx_send_rfi_1               ( 1'b0                    ),
       .ctl_tx_send_idle_1              ( 1'b0                    ),

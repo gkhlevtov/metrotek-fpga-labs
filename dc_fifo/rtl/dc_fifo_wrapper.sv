@@ -2,8 +2,8 @@ module dc_fifo_wrapper #(
     parameter int AWIDTH          = 12,
     parameter int FLAG_AWIDTH     = 8,
     parameter int MAX_PACKET_LEN  = 1526,
-    parameter int REGISTER_OUTPUT = 0,
-    parameter int DROP_BAD_FRAMES = 0,
+    parameter int REGISTER_OUTPUT = 1,
+    parameter int DROP_BAD_FRAMES = 1,
     parameter int LINK_CONTROL    = 1
   )(
     input  logic        dclk_i,
@@ -37,7 +37,14 @@ module dc_fifo_wrapper #(
     output logic        tx_link_ok_o
   );
 
-  localparam int DWIDTH      = 74;
+  typedef struct packed {
+    logic        user;
+    logic        last;
+    logic [7:0]  keep;
+    logic [63:0] data;
+  } axis_word_t;
+
+  localparam int DWIDTH      = $bits( axis_word_t );
   localparam int MARGIN      = 4;
   localparam int SYNC_DELAY  = 4;
   localparam int DEPTH       = 2 ** AWIDTH;
@@ -48,20 +55,24 @@ module dc_fifo_wrapper #(
   localparam int BEAT_W      = $clog2( MAX_BEATS + 1 );
   localparam int SHOWAHEAD   = 1;
 
-  // Registred input
-  logic [63:0]           data_reg;
-  logic [7:0]            keep_reg;
+  localparam axis_word_t ABORT_WORD = '{ user: 1'b1,
+                                         last: 1'b1,
+                                         keep: 8'hFF,
+                                         data: 64'd0 };
+
+  // Registered input
+  axis_word_t            rx_word;
+  axis_word_t            rx_word_reg;
   logic                  valid_reg;
-  logic                  last_reg;
-  logic                  user_reg;
   logic                  link_reg;
 
   // FIFO ports
-  logic [DWIDTH-1:0]     fifo_wdata;
+  axis_word_t            wr_word;
+  axis_word_t            fifo_wdata;
   logic                  fifo_wrreq;
   logic [AWIDTH:0]       fifo_wrusedw;
   logic                  fifo_full;
-  logic [DWIDTH-1:0]     fifo_rdata;
+  axis_word_t            fifo_rdata;
   logic                  fifo_empty;
   logic                  fifo_rdreq;
 
@@ -92,19 +103,20 @@ module dc_fifo_wrapper #(
   logic                  last_word;
   logic                  err_word;
   logic                  frame_done;
-  // logic                  drop_new_frame;
+  logic                  drop_new_frame;
 
   logic [CWIDTH-1:0]     ready_cnt_gray_s1;
   logic [CWIDTH-1:0]     ready_cnt_gray_s2;
   logic [CWIDTH-1:0]     ready_cnt_bin_rd;
   logic [CWIDTH-1:0]     rd_cnt_bin;
-  logic                  has_full_pkt;
 
   logic                  bad_reg;
   logic [CWIDTH-1:0]     bad_idx_reg;
   logic                  bad_vld_reg;
   logic                  flag_valid;
   logic                  go;
+  logic [CWIDTH-1:0]     flag_idx;
+  logic                  flag_pkt_ready;
 
   logic                  frame_active;
   logic                  pend_reg;
@@ -151,6 +163,60 @@ module dc_fifo_wrapper #(
                      ACC_S,
                      DROP_S } state, next_state;
 
+  // DEBUG
+  /*
+  logic [26:0] sec_cnt   = '0;
+  logic        sec_pulse = 1'b0;
+
+  logic [31:0] rx_cnt = '0;
+  logic [31:0] tx_cnt = '0;
+
+  (* MARK_DEBUG = "TRUE" *) logic [31:0]        rx_freq = '0;
+  (* MARK_DEBUG = "TRUE" *) logic [31:0]        tx_freq = '0;
+  (* MARK_DEBUG = "TRUE" *) logic signed [31:0] diff    = '0;
+  
+  always_ff @( posedge dclk_i )
+    begin
+      if( sec_cnt == 27'd124_999_999 )
+        begin
+          sec_cnt   <= '0;
+          sec_pulse <= 1'b1;
+        end
+      else
+        begin
+          sec_cnt   <= sec_cnt + 1'd1;
+          sec_pulse <= 1'b0;
+        end
+    end
+
+  always_ff @( posedge rx_clk_out_0_i )
+    begin
+      if( sec_pulse )
+        begin
+          rx_freq <= rx_cnt;
+          rx_cnt  <= '0;
+        end
+      else
+        rx_cnt <= rx_cnt + 1'd1;
+    end
+
+  always_ff @( posedge tx_clk_out_1_i )
+    begin
+      if( sec_pulse )
+        begin
+          tx_freq <= tx_cnt;
+          tx_cnt  <= '0;
+        end
+      else
+        tx_cnt <= tx_cnt + 1'd1;
+    end
+
+  always_ff @( posedge dclk_i )
+    begin
+      diff <= signed'( rx_freq ) - signed'( tx_freq );
+    end
+  */
+  
   dc_fifo #(
       .DWIDTH          ( DWIDTH          ),
       .AWIDTH          ( AWIDTH          ),
@@ -231,6 +297,17 @@ module dc_fifo_wrapper #(
         end
     end
 
+  assign rx_word = '{ user: rx_axis_tuser_0_i,
+                      last: rx_axis_tlast_0_i,
+                      keep: rx_axis_tkeep_0_i,
+                      data: rx_axis_tdata_0_i };
+
+  always_ff @( posedge rx_clk_out_0_i )
+    begin
+      rx_word_reg <= rx_word;
+      link_reg    <= rx_link_ok;
+    end
+
   always_ff @( posedge rx_clk_out_0_i )
     begin
       if( wr_rst )
@@ -239,81 +316,29 @@ module dc_fifo_wrapper #(
         valid_reg <= rx_axis_tvalid_0_i;
     end
 
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        link_reg <= 1'b0;
-      else
-        link_reg <= rx_link_ok;
-    end
+  assign rd_cnt_bin_wr  = gray2bin( rd_cnt_gray_s2 );
+  assign inflight       = wr_cnt_bin - rd_cnt_bin_wr;
 
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        data_reg <= '0;
-      else
-        data_reg <= rx_axis_tdata_0_i;
-    end
+  assign ignore         = ( LINK_CONTROL != 0 ) && ( !link_reg );
+  assign abort          = ignore && ( state == ACC_S );
+  assign space_ok       = ( int'( fifo_wrusedw ) <= SPACE_LIMIT ) && ( !fifo_full ) && ( int'( inflight ) <= FRAMES - 2 );
 
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        keep_reg <= '0;
-      else
-        keep_reg <= rx_axis_tkeep_0_i;
-    end
+  assign accept_beat    = valid_reg && ( !ignore ) && ( ( state == ACC_S ) || ( ( state == IDLE_S ) && space_ok ) );
 
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        last_reg <= 1'b0;
-      else
-        last_reg <= rx_axis_tlast_0_i;
-    end
+  assign truncated      = accept_beat && ( !rx_word_reg.last ) && ( int'( beat_cnt ) + 1 == MAX_BEATS );
+  assign last_word      = rx_word_reg.last || truncated;
 
-  always_ff @( posedge rx_clk_out_0_i )
-    begin
-      if( wr_rst )
-        user_reg <= 1'b0;
-      else
-        user_reg <= rx_axis_tuser_0_i;
-    end
+  assign err_word       = abort || ( rx_word_reg.last && rx_word_reg.user ) || truncated;
 
-  assign rd_cnt_bin_wr = gray2bin( rd_cnt_gray_s2 );
-  assign inflight      = wr_cnt_bin - rd_cnt_bin_wr;
+  assign wr_word        = '{ user: err_word,
+                             last: last_word,
+                             keep: rx_word_reg.keep,
+                             data: rx_word_reg.data };
+  assign fifo_wdata     = ( abort ) ? ( ABORT_WORD ) : ( wr_word );
+  assign fifo_wrreq     = accept_beat || abort;
 
-  assign ignore        = ( LINK_CONTROL != 0 ) && ( !link_reg );
-  assign abort         = ignore && ( state == ACC_S );
-  assign space_ok      = ( int'( fifo_wrusedw ) <= SPACE_LIMIT ) && ( !fifo_full ) && ( int'( inflight ) <= FRAMES - 2 );
-
-  always_comb
-    begin
-      accept_beat = 1'b0;
-      if( valid_reg && !ignore )
-        begin
-          case( state )
-            IDLE_S:  accept_beat = space_ok;
-            ACC_S:   accept_beat = 1'b1;
-            default: accept_beat = 1'b0;
-          endcase
-        end
-
-      truncated      = accept_beat && !last_reg && ( int'( beat_cnt ) + 1 == MAX_BEATS );
-      last_word      = last_reg || truncated;
-      err_word       = ( last_reg && user_reg ) || truncated;
-      fifo_wdata     = { err_word, last_word, keep_reg, data_reg };
-      fifo_wrreq     = accept_beat;
-
-      if( abort )
-        begin
-          fifo_wdata = { 1'b1, 1'b1, 8'hFF, 64'd0 };
-          fifo_wrreq = 1'b1;
-          err_word   = 1'b1;
-        end
-
-      frame_done     = ( accept_beat && last_word ) || abort;
-      //drop_new_frame = valid_reg && !ignore && ( state == IDLE_S ) && !accept_beat;
-    end
+  assign frame_done     = ( accept_beat && last_word ) || abort;
+  assign drop_new_frame = valid_reg && ( !ignore ) && ( state == IDLE_S ) && ( !accept_beat );
 
   always_ff @( posedge rx_clk_out_0_i )
     begin
@@ -340,24 +365,24 @@ module dc_fifo_wrapper #(
                   if( accept_beat )
                     begin
                       if( last_word )
-                        next_state = ( last_reg ) ? ( IDLE_S ) : ( DROP_S );
+                        next_state = ( rx_word_reg.last ) ? ( IDLE_S ) : ( DROP_S );
                       else
                         next_state = ACC_S;
                     end
                   else
-                    if( !last_reg )
+                    if( !rx_word_reg.last )
                       next_state = DROP_S;
                 end
 
               ACC_S:
                 begin
                   if( last_word )
-                    next_state = ( last_reg ) ? ( IDLE_S ) : ( DROP_S );
+                    next_state = ( rx_word_reg.last ) ? ( IDLE_S ) : ( DROP_S );
                 end
 
               DROP_S:
                 begin
-                  if( last_reg )
+                  if( rx_word_reg.last )
                     next_state = IDLE_S;
                 end
 
@@ -461,9 +486,11 @@ module dc_fifo_wrapper #(
     end
 
   assign ready_cnt_bin_rd = gray2bin( ready_cnt_gray_s2 );
-  assign has_full_pkt     = ( ready_cnt_bin_rd != rd_cnt_bin );
   assign flag_valid       = bad_vld_reg && ( bad_idx_reg == rd_cnt_bin );
-  assign go               = has_full_pkt && flag_valid;
+  assign go               = ( ready_cnt_bin_rd != rd_cnt_bin ) && flag_valid;
+
+  assign flag_idx         = ( consume && w_last ) ? ( rd_cnt_bin + 1'b1 ) : ( rd_cnt_bin );
+  assign flag_pkt_ready   = ( ready_cnt_bin_rd != flag_idx );
 
   always_ff @( posedge tx_clk_out_1_i )
     begin
@@ -488,10 +515,10 @@ module dc_fifo_wrapper #(
           bad_vld_reg <= 1'b0;
         end
       else
-        if( has_full_pkt )
+        if( flag_pkt_ready )
           begin
-            bad_reg     <= bad_mem[rd_cnt_bin[FLAG_AWIDTH-1:0]];
-            bad_idx_reg <= rd_cnt_bin;
+            bad_reg     <= bad_mem[flag_idx[FLAG_AWIDTH-1:0]];
+            bad_idx_reg <= flag_idx;
             bad_vld_reg <= 1'b1;
           end
     end
@@ -510,11 +537,11 @@ module dc_fifo_wrapper #(
           discard_now = ( discard_flush || discard_bad );
     end
 
-  assign w_last = fifo_rdata[72];
-  assign w_user = fifo_rdata[73];
+  assign w_last = fifo_rdata.last;
+  assign w_user = fifo_rdata.user;
 
-  assign tx_axis_tdata_1_o  = fifo_rdata[63:0];
-  assign tx_axis_tkeep_1_o  = fifo_rdata[71:64];
+  assign tx_axis_tdata_1_o  = fifo_rdata.data;
+  assign tx_axis_tkeep_1_o  = fifo_rdata.keep;
   assign tx_axis_tlast_1_o  = w_last;
   assign tx_axis_tuser_1_o  = w_last && w_user;
   assign tx_axis_tvalid_1_o = go && ( !discard_now ) && ( !fifo_empty );
@@ -592,7 +619,6 @@ module dc_fifo_wrapper #(
         if( drop_new_frame )
           dropped_frames_o <= dropped_frames_o + 1'b1;
     end
-
   always_ff @( posedge rx_clk_out_0_i )
     begin
       if( wr_rst )
@@ -607,7 +633,7 @@ module dc_fifo_wrapper #(
       if( wr_rst )
         ignored_frames_o <= '0;
       else
-        if( ignore && valid_reg && last_reg && ( state != ACC_S ) )
+        if( ignore && valid_reg && rx_word_reg.last && ( state != ACC_S ) )
           ignored_frames_o <= ignored_frames_o + 1'b1;
     end
 
