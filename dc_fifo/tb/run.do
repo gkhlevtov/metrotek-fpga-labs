@@ -31,4 +31,3 @@ if {[batch_mode]} {
     onfinish stop
     run -all
 }
-

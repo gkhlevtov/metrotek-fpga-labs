@@ -43,4 +43,4 @@ generate_target all [get_files xxv_ethernet_0.xci]
 update_compile_order -fileset sources_1
 update_compile_order -fileset sim_1
 
-puts "Project $proj_name succesfully built at $proj_dir"
+puts "Project $proj_name successfully built at $proj_dir"

@@ -1,7 +1,8 @@
 class wr_monitor #(
-  parameter int DWIDTH = 32,
-  parameter int AWIDTH = 8
-);
+    parameter int DWIDTH = 32,
+    parameter int AWIDTH = 8
+  );
+
   virtual wr_if #( DWIDTH, AWIDTH ) vif;
   golden_model  #( DWIDTH         ) gm;
 
@@ -12,7 +13,7 @@ class wr_monitor #(
     this.vif = vif;
     this.gm  = gm;
   endfunction
-   
+
   task run();
     forever
       begin
@@ -22,3 +23,4 @@ class wr_monitor #(
       end
   endtask
 endclass
+

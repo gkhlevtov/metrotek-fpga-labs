@@ -1,7 +1,8 @@
 class rd_monitor #(
-  parameter int DWIDTH = 32,
-  parameter int AWIDTH = 8
-);
+    parameter int DWIDTH = 32,
+    parameter int AWIDTH = 8
+  );
+
   virtual rd_if #( DWIDTH, AWIDTH ) vif;
   golden_model  #( DWIDTH         ) gm;
 
@@ -40,3 +41,4 @@ class rd_monitor #(
       end
   endtask
 endclass
+

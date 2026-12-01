@@ -1,9 +1,9 @@
 class environment #(
-  parameter int  DWIDTH          = 32,
-  parameter int  AWIDTH          = 8,
-  parameter bit  SHOWAHEAD       = 1,
-  parameter bit  REGISTER_OUTPUT = 0
-);
+    parameter int  DWIDTH          = 32,
+    parameter int  AWIDTH          = 8,
+    parameter bit  SHOWAHEAD       = 1,
+    parameter bit  REGISTER_OUTPUT = 0
+  );
   localparam FIFO_SIZE = 2 ** AWIDTH;
 
   typedef logic [DWIDTH-1:0] word_t;
@@ -67,7 +67,7 @@ class environment #(
     gen.run_simple_test( n );
     drain();
     $display( "[@%0t][ENV] Scenario '%s', total checked: %0d, total errors: %0d",
-               $time, name, gm.checked, gm.errors ); 
+               $time, name, gm.checked, gm.errors );
   endtask
 
   task write_to_full_scenario( int extra );
@@ -122,7 +122,7 @@ class environment #(
     join_none
 
     scenario("Single word", 100, 100, 1);
-    reset;
+    reset();
 
     scenario("Full speed write & read", 100, 100, FIFO_SIZE);
     reset();

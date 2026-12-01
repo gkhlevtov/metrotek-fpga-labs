@@ -1,11 +1,12 @@
 `timescale 1ns/1ps
 
 interface rd_if #(
-  parameter int DWIDTH = 32,
-  parameter int AWIDTH = 8
-)(
-  input bit clk	
-);
+    parameter int DWIDTH = 32,
+    parameter int AWIDTH = 8
+  )(
+    input bit clk	
+  );
+
   logic              rst;
   logic [DWIDTH-1:0] data;
   logic              rdreq;
@@ -19,3 +20,4 @@ interface rd_if #(
       rst   = 1'b1;
     end
 endinterface
+

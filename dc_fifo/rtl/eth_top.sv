@@ -6,7 +6,8 @@ module eth_top #(
     parameter int MIN_PACKET_LEN  = 64,
     parameter int FIFO_REG_OUT    = 1,
     parameter int DROP_BAD_FRAMES = 1,
-    parameter int LINK_CONTROL    = 1
+    parameter int LINK_CONTROL    = 1,
+    parameter int IPG_VALUE       = 8
   )(
     input  logic       gt_refclk_p_i,
     input  logic       gt_refclk_n_i,
@@ -33,7 +34,7 @@ module eth_top #(
   logic                dclk_ibuf;
   logic                sys_reset   = 1'b1;
   logic [RST_BITS-1:0] reset_train = '1;
-  logic [3:0]          ipg_value_1 = 4'd8;
+
   IBUFDS #(
       .DIFF_TERM    ( "FALSE"      ),
       .IBUF_LOW_PWR ( "FALSE"      ),
@@ -221,7 +222,7 @@ module eth_top #(
       .ctl_tx_test_pattern_seed_b_1    ( 58'd0                   ),
       .ctl_tx_enable_1                 ( 1'b1                    ),
       .ctl_tx_fcs_ins_enable_1         ( 1'b0                    ),
-      .ctl_tx_ipg_value_1              ( ipg_value_1             ),
+      .ctl_tx_ipg_value_1              ( 4'( IPG_VALUE )         ),
       .ctl_tx_send_lfi_1               ( 1'b0                    ),
       .ctl_tx_send_rfi_1               ( 1'b0                    ),
       .ctl_tx_send_idle_1              ( 1'b0                    ),

@@ -1,15 +1,16 @@
 `timescale 1ns/1ps
 
 module dc_fifo_tb #(
-  parameter int  DWIDTH          = 32,
-  parameter int  AWIDTH          = 8,
-  parameter bit  SHOWAHEAD       = 1,
-  parameter bit  REGISTER_OUTPUT = 0,
-  parameter real WR_CLK_PERIOD   = 6.4,
-  parameter real WR_CLK_PHASE    = 0.0,
-  parameter real RD_CLK_PERIOD   = 5.0,
-  parameter real RD_CLK_PHASE    = 0.6
-);
+    parameter int  DWIDTH          = 32,
+    parameter int  AWIDTH          = 8,
+    parameter bit  SHOWAHEAD       = 1,
+    parameter bit  REGISTER_OUTPUT = 0,
+    parameter real WR_CLK_PERIOD   = 6.4,
+    parameter real WR_CLK_PHASE    = 0.0,
+    parameter real RD_CLK_PERIOD   = 5.0,
+    parameter real RD_CLK_PHASE    = 0.6
+  );
+
   typedef logic [DWIDTH-1:0] word_t;
 
   import dc_fifo_pkg::*;
@@ -72,3 +73,4 @@ module dc_fifo_tb #(
       $stop;
     end
 endmodule
+

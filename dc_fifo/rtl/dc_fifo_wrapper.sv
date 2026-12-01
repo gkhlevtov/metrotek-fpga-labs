@@ -103,7 +103,6 @@ module dc_fifo_wrapper #(
   logic                  last_word;
   logic                  err_word;
   logic                  frame_done;
-  logic                  drop_new_frame;
 
   logic [CWIDTH-1:0]     ready_cnt_gray_s1;
   logic [CWIDTH-1:0]     ready_cnt_gray_s2;
@@ -271,7 +270,6 @@ module dc_fifo_wrapper #(
   assign fifo_wrreq     = accept_beat || abort;
 
   assign frame_done     = ( accept_beat && last_word ) || abort;
-  assign drop_new_frame = valid_reg && ( !ignore ) && ( state == IDLE_S ) && ( !accept_beat );
 
   always_ff @( posedge rx_clk_out_0_i )
     begin

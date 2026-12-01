@@ -262,7 +262,7 @@ module dc_fifo #(
       if( wr_rst_i )
         wrusedw <= (AWIDTH+1)'(0);
       else
-        wrusedw <= wr_ptr_bin - rd_ptr_bin_wr; 
+        wrusedw <= wr_ptr_bin - rd_ptr_bin_wr;
     end
 
   always_ff @( posedge rd_clk_i )
@@ -295,3 +295,4 @@ module dc_fifo #(
   assign almost_full_o  = ( wrusedw >= ALMOST_FULL_VALUE  );
   assign almost_empty_o = ( rdusedw <= ALMOST_EMPTY_VALUE );
 endmodule
+
