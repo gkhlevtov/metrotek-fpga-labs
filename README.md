@@ -40,3 +40,6 @@ Repository for STC Metrotek labs.
 
 ## Exam
 * [Packet merge](https://github.com/gkhlevtov/metrotek-fpga-labs/tree/main/exam)
+
+## Other
+* [DC FIFO](https://github.com/gkhlevtov/metrotek-fpga-labs/tree/main/dc_fifo)
